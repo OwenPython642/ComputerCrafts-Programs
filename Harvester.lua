@@ -2,9 +2,11 @@ local rowLength = 7
 local totalRows = 7
 local matureAge = 7
 
--- Mystical Agriculture crops expose the same age property as wheat.
--- Keep this enabled for Mystical Agriculture resource crops.
+-- Mystical Agriculture growth range varies by version/configuration.
+-- Set this to the final age shown by inspectDown() in your world.
+-- Until confirmed, leave Mystical Agriculture crops untouched.
 local harvestMysticalCrops = true
+local mysticalMatureAge = nil
 
 -- Extra fuel beyond one complete farming cycle.
 local fuelBuffer = 100
@@ -140,12 +142,16 @@ local function harvestBelow()
     local age = crop.state and crop.state.age
     local isMysticalCrop = harvestMysticalCrops
         and crop.name
+        and string.find(crop.name, "mysticalagriculture:", 1, true) == 1
         and string.find(crop.name, "_crop", 1, true) ~= nil
 
-    -- Harvest only when the crop exposes a known, mature age.
-    -- Mystical Agriculture crops also expose state.age; harvesting them
-    -- without checking it would break and replant them on every pass.
-    if age == nil or age < matureAge then
+    if isMysticalCrop then
+        -- Do not guess the max age: some versions/configs use another range.
+        -- A missing threshold or age must never cause a crop to be broken.
+        if mysticalMatureAge == nil or age == nil or age < mysticalMatureAge then
+            return true
+        end
+    elseif age == nil or age < matureAge then
         return true
     end
 
