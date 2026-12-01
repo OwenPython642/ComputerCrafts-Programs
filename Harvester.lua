@@ -2,6 +2,10 @@ local rowLength = 7
 local totalRows = 7
 local matureAge = 7
 
+-- Mystical Agriculture crops expose the same age property as wheat.
+-- Keep this enabled for Mystical Agriculture resource crops.
+local harvestMysticalCrops = true
+
 -- Extra fuel beyond one complete farming cycle.
 local fuelBuffer = 100
 
@@ -134,9 +138,12 @@ local function harvestBelow()
     end
 
     local age = crop.state and crop.state.age
+    local isMysticalCrop = harvestMysticalCrops
+        and crop.name
+        and string.find(crop.name, "_crop", 1, true) ~= nil
 
-    -- Ignore immature crops and non-crop blocks.
-    if age == nil or age < matureAge then
+    -- Ignore immature vanilla crops and blocks that are not crops.
+    if not isMysticalCrop and (age == nil or age < matureAge) then
         return true
     end
 
@@ -155,6 +162,40 @@ local function harvestBelow()
     end
 
     collectFreshDrops()
+
+    -- Mystical Agriculture drops its seed when the crop block is broken.
+    -- Replant that same seed immediately so each plot keeps its crop type.
+    if isMysticalCrop then
+        local seedSlot = nil
+
+        for slot = 1, 16 do
+            local item = turtle.getItemDetail(slot)
+
+            if item
+                and item.name
+                and string.find(item.name, "_seeds", 1, true) ~= nil
+                and turtle.getItemCount(slot) > 0 then
+                seedSlot = slot
+                break
+            end
+        end
+
+        if seedSlot then
+            turtle.select(seedSlot)
+            local planted, plantReason = turtle.placeDown()
+
+            if not planted then
+                print(
+                    "Could not replant Mystical Agriculture crop: "
+                    .. (plantReason or "unknown reason")
+                )
+            end
+        else
+            print("No Mystical Agriculture seed found; continuing.")
+        end
+    end
+
+    turtle.select(1)
 
     return true
 end
