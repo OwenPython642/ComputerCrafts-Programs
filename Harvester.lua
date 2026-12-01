@@ -142,8 +142,10 @@ local function harvestBelow()
         and crop.name
         and string.find(crop.name, "_crop", 1, true) ~= nil
 
-    -- Ignore immature vanilla crops and blocks that are not crops.
-    if not isMysticalCrop and (age == nil or age < matureAge) then
+    -- Harvest only when the crop exposes a known, mature age.
+    -- Mystical Agriculture crops also expose state.age; harvesting them
+    -- without checking it would break and replant them on every pass.
+    if age == nil or age < matureAge then
         return true
     end
 
