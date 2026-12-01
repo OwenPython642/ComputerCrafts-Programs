@@ -141,14 +141,36 @@ local function harvestBelow()
         and string.find(crop.name, "mysticalagriculture:", 1, true) == 1
         and string.find(crop.name, "_crop", 1, true) ~= nil
 
-    if isMysticalCrop then
-        -- Mystical Agriculture crops extend Minecraft's CropBlock; their
-        -- mature state is age 7 (the same state used by wheat).
-        if age ~= 7 then
+    -- The diagnostic on this turtle confirmed Mystical Agriculture age 0
+    -- when immature and age 7 when mature. Wheat also matures at age 7.
+    -- Never break a crop if its age is missing or below the mature threshold.
+    if age == nil or age < matureAge then
+        return true
+    end
+
+    local seedName = nil
+    if crop.name == "minecraft:wheat" then
+        seedName = "minecraft:wheat_seeds"
+    elseif isMysticalCrop then
+        seedName = string.gsub(crop.name, "_crop$", "_seeds")
+    end
+
+    -- Vanilla wheat does not always drop seeds. Require one seed before
+    -- harvesting, so the turtle can always replant instead of leaving soil bare.
+    local reserveSeedSlot = nil
+    if seedName and not isMysticalCrop then
+        for slot = 1, 16 do
+            local item = turtle.getItemDetail(slot)
+            if item and item.name == seedName and turtle.getItemCount(slot) > 0 then
+                reserveSeedSlot = slot
+                break
+            end
+        end
+
+        if not reserveSeedSlot then
+            print("Skipping " .. crop.name .. ": no seed available to replant.")
             return true
         end
-    elseif age == nil or age < matureAge then
-        return true
     end
 
     local harvested, reason = turtle.digDown()
@@ -167,25 +189,17 @@ local function harvestBelow()
 
     collectFreshDrops()
 
-    -- Replant the correct seed for the crop just harvested. Use exact item
-    -- IDs, so wheat or another crop's seed can never be planted by mistake.
-    local seedName = nil
-
-    if crop.name == "minecraft:wheat" then
-        seedName = "minecraft:wheat_seeds"
-    elseif isMysticalCrop then
-        seedName = string.gsub(crop.name, "_crop$", "_seeds")
-    end
-
     if seedName then
-        local seedSlot = nil
+        local seedSlot = reserveSeedSlot
 
-        for slot = 1, 16 do
-            local item = turtle.getItemDetail(slot)
+        if not seedSlot then
+            for slot = 1, 16 do
+                local item = turtle.getItemDetail(slot)
 
-            if item and item.name == seedName and turtle.getItemCount(slot) > 0 then
-                seedSlot = slot
-                break
+                if item and item.name == seedName and turtle.getItemCount(slot) > 0 then
+                    seedSlot = slot
+                    break
+                end
             end
         end
 
@@ -195,6 +209,8 @@ local function harvestBelow()
 
             if not planted then
                 print("Could not replant " .. seedName .. ": " .. (plantReason or "unknown reason"))
+            else
+                print("Replanted " .. seedName .. ".")
             end
         else
             print("No matching seed to replant " .. (crop.name or "crop") .. ".")
