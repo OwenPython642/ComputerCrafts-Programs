@@ -2,11 +2,7 @@ local rowLength = 7
 local totalRows = 7
 local matureAge = 7
 
--- Mystical Agriculture growth range varies by version/configuration.
--- Set this to the final age shown by inspectDown() in your world.
--- Until confirmed, leave Mystical Agriculture crops untouched.
 local harvestMysticalCrops = true
-local mysticalMatureAge = nil
 
 -- Extra fuel beyond one complete farming cycle.
 local fuelBuffer = 100
@@ -146,9 +142,9 @@ local function harvestBelow()
         and string.find(crop.name, "_crop", 1, true) ~= nil
 
     if isMysticalCrop then
-        -- Do not guess the max age: some versions/configs use another range.
-        -- A missing threshold or age must never cause a crop to be broken.
-        if mysticalMatureAge == nil or age == nil or age < mysticalMatureAge then
+        -- Mystical Agriculture crops extend Minecraft's CropBlock; their
+        -- mature state is age 7 (the same state used by wheat).
+        if age ~= 7 then
             return true
         end
     elseif age == nil or age < matureAge then
@@ -171,18 +167,23 @@ local function harvestBelow()
 
     collectFreshDrops()
 
-    -- Mystical Agriculture drops its seed when the crop block is broken.
-    -- Replant that same seed immediately so each plot keeps its crop type.
-    if isMysticalCrop then
+    -- Replant the correct seed for the crop just harvested. Use exact item
+    -- IDs, so wheat or another crop's seed can never be planted by mistake.
+    local seedName = nil
+
+    if crop.name == "minecraft:wheat" then
+        seedName = "minecraft:wheat_seeds"
+    elseif isMysticalCrop then
+        seedName = string.gsub(crop.name, "_crop$", "_seeds")
+    end
+
+    if seedName then
         local seedSlot = nil
 
         for slot = 1, 16 do
             local item = turtle.getItemDetail(slot)
 
-            if item
-                and item.name
-                and string.find(item.name, "_seeds", 1, true) ~= nil
-                and turtle.getItemCount(slot) > 0 then
+            if item and item.name == seedName and turtle.getItemCount(slot) > 0 then
                 seedSlot = slot
                 break
             end
@@ -193,13 +194,10 @@ local function harvestBelow()
             local planted, plantReason = turtle.placeDown()
 
             if not planted then
-                print(
-                    "Could not replant Mystical Agriculture crop: "
-                    .. (plantReason or "unknown reason")
-                )
+                print("Could not replant " .. seedName .. ": " .. (plantReason or "unknown reason"))
             end
         else
-            print("No Mystical Agriculture seed found; continuing.")
+            print("No matching seed to replant " .. (crop.name or "crop") .. ".")
         end
     end
 
